@@ -70,21 +70,22 @@
 
   window.addEventListener('load', async () => {
     try {
-      const MODEL_URL = 'https://jsdelivr.net';
+      const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model';
       await Promise.all([
         faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
         faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
         faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
       ]);
-      
+
       document.getElementById('status-text').innerText = '🔍 正在学习基准人脸特征...';
       const labeledDescriptors = await loadLabeledImages();
-      faceMatcher = new faceapi.FaceMatcher(labeledDescriptors, 0.6);
-      
+      faceMatcher = new faceapi.FaceMatcher(labeledDescriptors, 0.55); // 0.55为识别阈值，越小越严格
+
       startVideo();
       loadRecords();
     } catch (err) {
-      document.getElementById('status-text').innerHTML = `<span style="color:red;">❌ 启动失败：${err.message}</span>`;
+      console.error(err);
+      document.getElementById('status-text').innerText = `⚠️ 初始化失败：${err.message}`;
     }
   });
 
