@@ -12,7 +12,7 @@
     #clock { font-size: 32px; font-weight: bold; color: #1a73e8; margin: 8px 0; }
     .video-box { position: relative; width: 240px; height: 240px; margin: 12px auto; border-radius: 50%; overflow: hidden; border: 4px solid #1a73e8; background: #000; }
     video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
-    #status-text { font-size: 15px; font-weight: 500; margin: 12px 0; min-height: 22px; color: #555; }
+    #status-text { font-size: 14px; font-weight: 500; margin: 12px 0; min-height: 22px; color: #555; line-height: 1.5; }
     .btn-group { display: flex; gap: 10px; justify-content: center; margin-top: 12px; }
     button { flex: 1; padding: 14px 10px; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; color: #fff; cursor: pointer; transition: 0.2s; }
     button:disabled { background: #ccc !important; cursor: not-allowed; }
@@ -48,17 +48,17 @@
       <tr><th>日期</th><th>姓名</th><th>早间签到</th><th>正式上班</th><th>状态</th></tr>
     </thead>
     <tbody id="record-list">
-      <tr><td colspan="5">加载中...</td></tr>
+      <tr><td colspan="5">等待配置后台或加载中...</td></tr>
     </tbody>
   </table>
 </div>
 
 <script>
-  // ====== 【请修改这里】填入你的配置信息 ======
-  const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzNQPk-ig9wYYEDJl78VbKRNF35rm8XFgla_PhZKSy9CoMUtBWZiCCcpmu1FgAgSORl/exec';
-  const PERSON_1_NAME = 'Weifong'; // 对应 person1.jpg
-  const PERSON_2_NAME = 'Jimmy'; // 对应 person2.jpg
-  // ==========================================
+  // ====== 【请确认这里的配置信息】 ======
+  const GOOGLE_SCRIPT_URL = '你的_GOOGLE_APPS_SCRIPT_网址';
+  const PERSON_1_NAME = '合伙人A'; // 对应 person1.jpg
+  const PERSON_2_NAME = '合伙人B'; // 对应 person2.jpg
+  // =====================================
 
   let faceMatcher = null;
   let currentPerson = null;
@@ -70,22 +70,22 @@
 
   window.addEventListener('load', async () => {
     try {
- const MODEL_URL = 'https://jsdelivr.net';
+      const MODEL_URL = 'https://jsdelivr.net';
       await Promise.all([
         faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
         faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
         faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
       ]);
-
+      
       document.getElementById('status-text').innerText = '🔍 正在学习基准人脸特征...';
       const labeledDescriptors = await loadLabeledImages();
-      faceMatcher = new faceapi.FaceMatcher(labeledDescriptors, 0.55); // 0.55为识别阈值，越小越严格
-
+      faceMatcher = new faceapi.FaceMatcher(labeledDescriptors, 0.6);
+      
       startVideo();
       loadRecords();
     } catch (err) {
       console.error(err);
-      document.getElementById('status-text').innerText = `⚠️ 初始化失败：${err.message}`;
+      document.getElementById('status-text').innerHTML = `<span style="color:#e53935;">⚠️ 初始化失败：${err.message}</span>`;
     }
   });
 
@@ -100,11 +100,11 @@
         try {
           img = await faceapi.fetchImage(label.file);
         } catch (e) {
-          throw new Error(`找不到照片文件 ${label.file}，请检查文件名大小写`);
+          throw new Error(`找不到照片 ${label.file}（请检查仓库里文件名是否为全小写）`);
         }
         const detections = await faceapi.detectSingleFace(img).withFaceLandmarks().withFaceDescriptor();
         if (!detections) {
-          throw new Error(`照片 ${label.file} 里未检测到清晰人脸，请换一张正面大头照`);
+          throw new Error(`照片 ${label.file} 无法识别出人脸，请换一张光线明亮的正面大头照`);
         }
         return new faceapi.LabeledFaceDescriptors(label.name, [detections.descriptor]);
       })
@@ -138,7 +138,7 @@
         });
       })
       .catch(err => {
-        document.getElementById('status-text').innerText = '⚠️ 无法打开摄像头，请检查权限或使用HTTPS访问';
+        document.getElementById('status-text').innerHTML = `<span style="color:#e53935;">⚠️ 摄像头启动失败：${err.message}（请用 Safari 或 Chrome 打开）</span>`;
       });
   }
 
@@ -180,12 +180,13 @@
       alert(`🎉 ${currentPerson} 打卡成功！\n时间：${timeStr}\n状态：${statusStr}`);
       loadRecords();
     } catch (e) {
-      alert('上传成功（或请刷新查看记录）');
+      alert('打卡请求已发送，请刷新查看最新记录');
       loadRecords();
     }
   }
 
   async function loadRecords() {
+    if (!GOOGLE_SCRIPT_URL.startsWith('http')) return;
     try {
       const res = await fetch(GOOGLE_SCRIPT_URL);
       const data = await res.json();
