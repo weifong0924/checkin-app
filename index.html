@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>AI 智能人脸考勤终端</title>
+  <title>AI 全自动人脸考勤终端</title>
   <style>
     :root { --bg: #090d16; --card: rgba(20,28,45,0.8); --cyan: #00f0ff; --green: #00ff88; --red: #ff3b5c; }
     * { box-sizing: border-box; }
@@ -16,18 +16,15 @@
     .scanner-wrapper { position: relative; width: 230px; height: 230px; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center; }
     .scanner-ring { position: absolute; inset: -6px; border-radius: 50%; border: 2px dashed rgba(0,240,255,0.6); animation: spin 12s linear infinite; transition: 0.3s; }
     .scanner-wrapper.matched .scanner-ring { border: 3px solid var(--green); box-shadow: 0 0 25px rgba(0,255,136,0.7); animation: none; }
+    .scanner-wrapper.warn .scanner-ring { border: 3px solid var(--red); box-shadow: 0 0 25px rgba(255,59,92,0.7); animation: none; }
     .video-box { position: relative; width: 220px; height: 220px; border-radius: 50%; overflow: hidden; background: #000; box-shadow: inset 0 0 20px rgba(0,240,255,0.4); }
     video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
     .scan-line { position: absolute; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, transparent, var(--cyan), transparent); box-shadow: 0 0 12px var(--cyan); animation: scan 2.5s ease-in-out infinite; pointer-events: none; }
-    .scanner-wrapper.matched .scan-line { display: none; }
+    .scanner-wrapper.matched .scan-line, .scanner-wrapper.warn .scan-line { display: none; }
     @keyframes spin { 100% { transform: rotate(360deg); } }
     @keyframes scan { 0%, 100% { top: 10%; opacity: 0.2; } 50% { top: 88%; opacity: 1; } }
-    #status-text { font-size: 14px; font-weight: 500; margin: 10px 0 14px; min-height: 24px; color: #8b9bb4; }
-    .btn-group { display: flex; gap: 12px; }
-    button { flex: 1; padding: 14px 10px; border: none; border-radius: 12px; font-size: 15px; font-weight: bold; color: #050a14; cursor: pointer; transition: 0.2s; }
-    button:disabled { background: rgba(255,255,255,0.08) !important; color: rgba(255,255,255,0.25) !important; box-shadow: none !important; cursor: not-allowed; }
-    #btn-signin { background: linear-gradient(135deg, #00f5a0, #00d9f5); box-shadow: 0 4px 15px rgba(0,245,160,0.35); }
-    #btn-work { background: linear-gradient(135deg, #00c6ff, #0072ff); color: #fff; box-shadow: 0 4px 15px rgba(0,114,255,0.4); }
+    #status-text { font-size: 15px; font-weight: 500; margin: 12px 0 4px; min-height: 44px; color: #8b9bb4; line-height: 1.5; }
+    .rule-tip { font-size: 12px; color: #64748b; margin-top: 8px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 10px; }
     .table-title { margin: 0 0 10px; font-size: 15px; color: var(--cyan); }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { padding: 10px 4px; border-bottom: 1px solid rgba(255,255,255,0.07); text-align: center; }
@@ -38,8 +35,8 @@
 </head>
 <body>
 <div class="card">
-  <div class="tag">BIOMETRIC ACCESS</div>
-  <h2>智能人脸考勤终端</h2>
+  <div class="tag">AUTO FACE CHECK-IN</div>
+  <h2>全自动刷脸考勤终端</h2>
   <div id="date-display">2026/12/29</div>
   <div id="clock">00:00:00</div>
   <div class="scanner-wrapper" id="scanner-box">
@@ -50,10 +47,7 @@
     </div>
   </div>
   <div id="status-text">⏳ 正在初始化视觉神经引擎...</div>
-  <div class="btn-group">
-    <button id="btn-signin" disabled onclick="submitCheckin('signin')">早间签到 (8AM)</button>
-    <button id="btn-work" disabled onclick="submitCheckin('work')">正式上班 (9AM)</button>
-  </div>
+  <div class="rule-tip">07:00-08:59 自动签到 ｜ 09:00-12:00 自动上班打卡 ｜ 12:00 后关闭</div>
 </div>
 
 <div class="card">
@@ -69,10 +63,11 @@
   const GOOGLE_SCRIPT_URL = 'https://' + scriptDomain + scriptPath;
 
   const PERSON_1_NAME = 'Weifong'; // 对应 person1.jpg
-  const PERSON_2_NAME = '合伙人B'; // 对应 person2.jpg
+  const PERSON_2_NAME = 'Jimmy'; // 对应 person2.jpg
 
   let faceMatcher = null;
-  let currentPerson = null;
+  let isProcessing = false;
+  let todayRecords = [];
 
   setInterval(() => {
     const now = new Date();
@@ -91,7 +86,7 @@
   }
 
   window.addEventListener('load', async () => {
-    loadRecords();
+    await loadRecords();
     try {
       await loadFaceApiScript();
       document.getElementById('status-text').innerText = '⏳ 正在加载面部特征模型...';
@@ -122,59 +117,111 @@
       const box = document.getElementById('scanner-box');
       video.srcObject = stream;
       video.addEventListener('play', () => {
-        document.getElementById('status-text').innerText = '📷 请将面部对准扫描光圈';
+        document.getElementById('status-text').innerText = '📷 刷脸即自动打卡，请正对镜头';
         setInterval(async () => {
+          if (isProcessing) return;
           const det = await faceapi.detectSingleFace(video).withFaceLandmarks().withFaceDescriptor();
           if (det) {
             const match = faceMatcher.findBestMatch(det.descriptor);
             if (match.label !== 'unknown') {
-              currentPerson = match.label;
-              box.classList.add('matched');
-              document.getElementById('status-text').innerHTML = `✅ 身份验证通过：<b style="color:#00ff88;font-size:18px;">${currentPerson}</b>`;
-              document.getElementById('btn-signin').disabled = false;
-              document.getElementById('btn-work').disabled = false;
+              await handleAutoCheckin(match.label);
             } else {
-              currentPerson = null;
-              box.classList.remove('matched');
-              document.getElementById('status-text').innerText = '❌ 特征未匹配，请调整光线与角度';
-              document.getElementById('btn-signin').disabled = true;
-              document.getElementById('btn-work').disabled = true;
+              box.className = 'scanner-wrapper';
+              document.getElementById('status-text').innerText = '❌ 未匹配到人员，请正对光线';
             }
           }
-        }, 800);
+        }, 1000);
       });
     }).catch(err => {
       document.getElementById('status-text').innerHTML = `<span style="color:#ff3b5c;">⚠️ 摄像头启动失败：${err.message}</span>`;
     });
   }
 
-  async function submitCheckin(type) {
-    if (!currentPerson) return;
-    document.getElementById('btn-signin').disabled = true;
-    document.getElementById('btn-work').disabled = true;
-    document.getElementById('status-text').innerText = '⏳ 正在写入考勤记录...';
+  async function handleAutoCheckin(personName) {
+    isProcessing = true;
+    const box = document.getElementById('scanner-box');
+    const statusEl = document.getElementById('status-text');
     const now = new Date();
     const dateStr = now.toLocaleDateString('zh-CN');
     const timeStr = now.toTimeString().split(' ')[0].substring(0, 5);
-    let statusStr = '已签到';
-    if (type === 'work') {
-      const nineAM = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0, 0);
-      statusStr = now <= nineAM ? '正常上班' : `迟到 ${Math.ceil((now - nineAM) / 60000)} 分钟`;
+
+    const t7am = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 7, 0, 0);
+    const t9am = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0, 0);
+    const t9amEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0, 59);
+    const t12pm = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0);
+
+    // 1. 过了 12:00 PM
+    if (now > t12pm) {
+      box.className = 'scanner-wrapper warn';
+      statusEl.innerHTML = `<b style="color:#ff3b5c;font-size:18px;">😴 ${personName}，睡到那么迟不用做啊！</b>`;
+      setTimeout(() => { isProcessing = false; }, 3500);
+      return;
     }
+
+    // 2. 早于 7:00 AM
+    if (now < t7am) {
+      box.className = 'scanner-wrapper warn';
+      statusEl.innerHTML = `<span style="color:#00f0ff;">🌙 ${personName}，7:00 AM 才开放签到和打卡哦</span>`;
+      setTimeout(() => { isProcessing = false; }, 3500);
+      return;
+    }
+
+    // 检查今天是否已经打过对应的卡
+    const existing = todayRecords.find(r => r.date === dateStr && r.name === personName);
+
+    let type = '';
+    let statusStr = '';
+
+    if (now < t9am) {
+      // 7:00 AM - 8:59 AM 自动签到
+      if (existing && existing.signin && existing.signin !== '未签到') {
+        box.className = 'scanner-wrapper matched';
+        statusEl.innerHTML = `✅ <b>${personName}</b> 今日已签到 (${existing.signin})<br><span style="font-size:12px;color:#8b9bb4;">9:00 AM 刷脸自动打上班卡</span>`;
+        setTimeout(() => { isProcessing = false; }, 3500);
+        return;
+      }
+      type = 'signin';
+      statusStr = '已签到';
+    } else {
+      // 9:00 AM - 12:00 PM 自动上班打卡
+      if (existing && existing.work) {
+        box.className = 'scanner-wrapper matched';
+        statusEl.innerHTML = `✅ <b>${personName}</b> 今日已完成上班打卡 (${existing.work})<br><span style="font-size:12px;color:#00ff88;">状态：${existing.status}</span>`;
+        setTimeout(() => { isProcessing = false; }, 3500);
+        return;
+      }
+      type = 'work';
+      if (now <= t9amEnd) {
+        statusStr = '正常上班';
+      } else {
+        const diffMins = Math.ceil((now - t9am) / 60000);
+        statusStr = `迟到 ${diffMins} 分钟`;
+      }
+    }
+
+    // 自动写入 Google 表格
+    box.className = 'scanner-wrapper matched';
+    statusEl.innerHTML = `⏳ 识别到 <b>${personName}</b>，正在自动记录...`;
+
     try {
-      await fetch(GOOGLE_SCRIPT_URL, { method: 'POST', body: JSON.stringify({ date: dateStr, name: currentPerson, time: timeStr, type: type, status: statusStr }) });
-      alert(`🎉 ${currentPerson} 打卡成功！\n时间：${timeStr}\n状态：${statusStr}`);
-      loadRecords();
+      await fetch(GOOGLE_SCRIPT_URL, {
+        method: 'POST',
+        body: JSON.stringify({ date: dateStr, name: personName, time: timeStr, type: type, status: statusStr })
+      });
+      await loadRecords();
+      const actionLabel = type === 'signin' ? '早间签到' : '正式上班';
+      statusEl.innerHTML = `🎉 <b style="color:#00ff88;font-size:17px;">${personName} ${actionLabel}成功！</b><br>时间：${timeStr} ｜ 状态：<b>${statusStr}</b>`;
     } catch (e) {
-      alert('打卡请求已发送，请刷新查看记录');
-      loadRecords();
+      statusEl.innerHTML = `⚠️ 网络波动，请稍后刷新查看记录`;
     }
+    setTimeout(() => { isProcessing = false; }, 4500);
   }
 
   async function loadRecords() {
     try {
       const res = await fetch(GOOGLE_SCRIPT_URL);
       const data = await res.json();
+      todayRecords = data;
       const tbody = document.getElementById('record-list');
       tbody.innerHTML = '';
       data.slice(0, 10).forEach(r => {
