@@ -70,7 +70,7 @@
 
   window.addEventListener('load', async () => {
     try {
-      const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model';
+ const MODEL_URL = 'https://jsdelivr.net';
       await Promise.all([
         faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
         faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
@@ -96,8 +96,16 @@
     ];
     return Promise.all(
       labels.map(async label => {
-        const img = await faceapi.fetchImage(label.file);
+        let img;
+        try {
+          img = await faceapi.fetchImage(label.file);
+        } catch (e) {
+          throw new Error(`找不到照片文件 ${label.file}，请检查文件名大小写`);
+        }
         const detections = await faceapi.detectSingleFace(img).withFaceLandmarks().withFaceDescriptor();
+        if (!detections) {
+          throw new Error(`照片 ${label.file} 里未检测到清晰人脸，请换一张正面大头照`);
+        }
         return new faceapi.LabeledFaceDescriptors(label.name, [detections.descriptor]);
       })
     );
