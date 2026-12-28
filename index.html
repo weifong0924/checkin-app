@@ -3,59 +3,158 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>AI 全自动人脸考勤终端</title>
+  <title>GTA 街头考勤终端</title>
+  <link href="https://googleapis.com" rel="stylesheet">
   <style>
-    :root { --bg: #090d16; --card: rgba(20,28,45,0.8); --cyan: #00f0ff; --green: #00ff88; --red: #ff3b5c; }
     * { box-sizing: border-box; }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: radial-gradient(circle at top, #131d36 0%, var(--bg) 80%); margin: 0; padding: 16px; text-align: center; color: #f0f4f8; min-height: 100vh; }
-    .card { background: var(--card); backdrop-filter: blur(12px); border: 1px solid rgba(0,240,255,0.25); border-radius: 20px; padding: 20px 16px; box-shadow: 0 8px 32px rgba(0,0,0,0.5); max-width: 420px; margin: 0 auto 16px; }
-    .tag { display: inline-block; font-size: 11px; letter-spacing: 2px; color: var(--cyan); border: 1px solid rgba(0,240,255,0.4); padding: 3px 10px; border-radius: 20px; background: rgba(0,240,255,0.08); }
-    h2 { margin: 6px 0 2px; font-size: 20px; letter-spacing: 1px; }
-    #date-display { font-size: 13px; color: #8b9bb4; }
-    #clock { font-family: monospace; font-size: 36px; font-weight: bold; color: var(--cyan); text-shadow: 0 0 12px rgba(0,240,255,0.6); margin: 6px 0 14px; }
-    .scanner-wrapper { position: relative; width: 230px; height: 230px; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center; }
-    .scanner-ring { position: absolute; inset: -6px; border-radius: 50%; border: 2px dashed rgba(0,240,255,0.6); animation: spin 12s linear infinite; transition: 0.3s; }
-    .scanner-wrapper.matched .scanner-ring { border: 3px solid var(--green); box-shadow: 0 0 25px rgba(0,255,136,0.7); animation: none; }
-    .scanner-wrapper.warn .scanner-ring { border: 3px solid var(--red); box-shadow: 0 0 25px rgba(255,59,92,0.7); animation: none; }
-    .video-box { position: relative; width: 220px; height: 220px; border-radius: 50%; overflow: hidden; background: #000; box-shadow: inset 0 0 20px rgba(0,240,255,0.4); }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(160deg, #1a0b2e 0%, #2d1436 40%, #0d0d0d 100%);
+      margin: 0; padding: 14px; text-align: center; color: #fff; min-height: 100vh;
+      overflow-x: hidden;
+    }
+    /* GTA 顶部 HUD 状态栏 */
+    .gta-hud {
+      max-width: 420px; margin: 0 auto 12px; display: flex; justify-content: space-between; align-items: flex-start;
+      padding: 6px 10px;
+    }
+    .hud-left { text-align: left; }
+    .gta-logo {
+      font-family: 'Anton', Impact, sans-serif; font-size: 26px; letter-spacing: 1px;
+      color: #fff; text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
+      line-height: 1;
+    }
+    .gta-sub { font-size: 11px; color: #ff77c8; font-weight: bold; letter-spacing: 1px; margin-top: 3px; text-shadow: 1px 1px 0 #000; }
+    .hud-right { text-align: right; font-family: 'Anton', Impact, sans-serif; }
+    #clock {
+      font-size: 28px; color: #f5f5f5; letter-spacing: 1.5px;
+      text-shadow: 2px 2px 0 #000, -1px -1px 0 #000; line-height: 1;
+    }
+    .stars { color: #ffd700; font-size: 15px; letter-spacing: 2px; text-shadow: 1px 1px 0 #000; margin: 2px 0; }
+    .money { color: #4caf50; font-size: 18px; letter-spacing: 1px; text-shadow: 1.5px 1.5px 0 #000; }
+
+    /* 黑色粗边框卡片 */
+    .card {
+      background: rgba(15, 15, 20, 0.88);
+      border: 3px solid #000;
+      box-shadow: 5px 5px 0px #ff2a85, 0 10px 25px rgba(0,0,0,0.8);
+      border-radius: 12px;
+      padding: 18px 14px;
+      max-width: 420px;
+      margin: 0 auto 18px;
+      position: relative;
+    }
+    #date-display {
+      display: inline-block; background: #000; color: #ffd700; font-family: 'Anton', sans-serif;
+      padding: 3px 12px; font-size: 14px; letter-spacing: 1.5px; border: 1.5px solid #ffd700;
+      margin-bottom: 12px; transform: skew(-8deg);
+    }
+
+    /* GTA 圆形雷达小地图扫描框 */
+    .radar-wrapper {
+      position: relative; width: 230px; height: 230px; margin: 0 auto 14px;
+      border-radius: 50%; border: 6px solid #111;
+      box-shadow: 0 0 0 3px #fff, 0 8px 20px rgba(0,0,0,0.9);
+      overflow: hidden; background: #000;
+      transition: all 0.25s ease;
+    }
+    .radar-wrapper.matched {
+      box-shadow: 0 0 0 4px #4caf50, 0 0 25px #4caf50;
+    }
+    .radar-wrapper.warn {
+      box-shadow: 0 0 0 4px #e53935, 0 0 25px #e53935;
+    }
     video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
-    .scan-line { position: absolute; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, transparent, var(--cyan), transparent); box-shadow: 0 0 12px var(--cyan); animation: scan 2.5s ease-in-out infinite; pointer-events: none; }
-    .scanner-wrapper.matched .scan-line, .scanner-wrapper.warn .scan-line { display: none; }
-    @keyframes spin { 100% { transform: rotate(360deg); } }
-    @keyframes scan { 0%, 100% { top: 10%; opacity: 0.2; } 50% { top: 88%; opacity: 1; } }
-    #status-text { font-size: 15px; font-weight: 500; margin: 12px 0 4px; min-height: 44px; color: #8b9bb4; line-height: 1.5; }
-    .rule-tip { font-size: 12px; color: #64748b; margin-top: 8px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 10px; }
-    .table-title { margin: 0 0 10px; font-size: 15px; color: var(--cyan); }
+    
+    /* 雷达十字准星与北向 N 标 */
+    .radar-crosshair {
+      position: absolute; inset: 0; pointer-events: none;
+      background: 
+        linear-gradient(to right, transparent 49.5%, rgba(255,255,255,0.2) 50%, transparent 50.5%),
+        linear-gradient(to bottom, transparent 49.5%, rgba(255,255,255,0.2) 50%, transparent 50.5%);
+    }
+    .radar-north {
+      position: absolute; top: 4px; left: 50%; transform: translateX(-50%);
+      background: #000; color: #fff; font-family: 'Anton', sans-serif;
+      font-size: 12px; padding: 0 5px; border: 1px solid #fff; border-radius: 3px;
+    }
+
+    #status-text {
+      font-size: 15px; font-weight: bold; margin: 10px 0 6px; min-height: 44px;
+      color: #e0e0e0; line-height: 1.5; text-shadow: 1px 1px 0 #000;
+    }
+    .rule-tip {
+      font-size: 11px; color: #ff77c8; margin-top: 8px; border-top: 2px dashed #333; padding-top: 8px;
+      font-weight: bold;
+    }
+
+    /* GTA 考勤记录表 */
+    .table-title {
+      font-family: 'Anton', sans-serif; font-size: 18px; color: #ffd700; letter-spacing: 1px;
+      text-shadow: 2px 2px 0 #000; margin: 0 0 10px; text-align: left;
+    }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { padding: 10px 4px; border-bottom: 1px solid rgba(255,255,255,0.07); text-align: center; }
-    th { color: #8b9bb4; font-size: 12px; }
-    .late { color: var(--red); font-weight: bold; }
-    .normal { color: var(--green); font-weight: bold; }
+    th, td { padding: 9px 4px; border-bottom: 1px solid #2a2a35; text-align: center; }
+    th { color: #ff77c8; font-size: 12px; font-weight: bold; }
+    .late { color: #ff3b30; font-weight: 900; text-shadow: 1px 1px 0 #000; }
+    .normal { color: #4cd964; font-weight: 900; text-shadow: 1px 1px 0 #000; }
+
+    /* GTA MISSION PASSED / WASTED 全屏结算横幅 */
+    #gta-banner {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.72);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 999; padding: 20px; backdrop-filter: blur(3px);
+    }
+    .banner-title {
+      font-family: 'Anton', Impact, sans-serif; font-size: 46px; letter-spacing: 2px;
+      transform: skew(-8deg); text-shadow: 4px 4px 0 #000, -2px -2px 0 #000;
+      margin-bottom: 8px; line-height: 1.1;
+    }
+    .banner-passed { color: #f6b93b; }
+    .banner-wasted { color: #e53935; }
+    .banner-sub {
+      font-size: 20px; font-weight: 900; color: #fff; background: #000;
+      padding: 8px 18px; border: 2px solid #fff; transform: skew(-5deg);
+      box-shadow: 4px 4px 0 #ff2a85;
+    }
   </style>
 </head>
 <body>
-<div class="card">
-  <div class="tag">AUTO FACE CHECK-IN</div>
-  <h2>全自动刷脸考勤终端</h2>
-  <div id="date-display">2026/12/29</div>
-  <div id="clock">00:00:00</div>
-  <div class="scanner-wrapper" id="scanner-box">
-    <div class="scanner-ring"></div>
-    <div class="video-box">
-      <video id="video" autoplay muted playsinline></video>
-      <div class="scan-line"></div>
-    </div>
+
+<div class="gta-hud">
+  <div class="hud-left">
+    <div class="gta-logo">GRAND THEFT<br>ATTENDANCE</div>
+    <div class="gta-sub">VICE CITY CHECK-IN</div>
   </div>
-  <div id="status-text">⏳ 正在初始化视觉神经引擎...</div>
-  <div class="rule-tip">07:00-08:59 自动签到 ｜ 09:00-12:00 自动上班打卡 ｜ 12:00 后关闭</div>
+  <div class="hud-right">
+    <div id="clock">00:00</div>
+    <div class="stars" id="wanted-stars">★☆☆☆☆</div>
+    <div class="money">$00080900</div>
+  </div>
 </div>
 
 <div class="card">
-  <div class="table-title">⚡ 实时考勤日志</div>
+  <div id="date-display">2026/12/29</div>
+  <div class="radar-wrapper" id="scanner-box">
+    <video id="video" autoplay muted playsinline></video>
+    <div class="radar-crosshair"></div>
+    <div class="radar-north">N</div>
+  </div>
+  <div id="status-text">⏳ 正在加载卫星人脸雷达...</div>
+  <div class="rule-tip">07:00-08:59 自动签到 ｜ 09:00-12:00 上班打卡 ｜ 12:00后 WASTED</div>
+</div>
+
+<div class="card">
+  <div class="table-title">MISSION LOG // 街头打卡记录</div>
   <table>
-    <thead><tr><th>日期</th><th>人员</th><th>早间签到</th><th>正式上班</th><th>状态</th></tr></thead>
-    <tbody id="record-list"><tr><td colspan="5" style="color:#8b9bb4;">正在同步云端数据...</td></tr></tbody>
+    <thead><tr><th>日期</th><th>帮派成员</th><th>早间签到</th><th>正式上班</th><th>状态</th></tr></thead>
+    <tbody id="record-list"><tr><td colspan="5" style="color:#888;">正在同步黑市数据...</td></tr></tbody>
   </table>
+</div>
+
+<div id="gta-banner" onclick="this.style.display='none'">
+  <div class="banner-title banner-passed" id="banner-main">MISSION PASSED!</div>
+  <div class="banner-sub" id="banner-desc">RESPECT +</div>
 </div>
 <script>
   const scriptDomain = 'https://google.com';
@@ -69,10 +168,48 @@
   let isProcessing = false;
   let todayRecords = [];
 
+  // 合成 GTA 任务完成 / Wasted 音效
+  function playGtaSound(isPassed) {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const notes = isPassed ? [261.63, 329.63, 392.00, 523.25] : [146.83, 138.59, 130.81, 98.00];
+      notes.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = isPassed ? 'triangle' : 'sawtooth';
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.14);
+        gain.gain.setValueAtTime(0.15, ctx.currentTime + i * 0.14);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.14 + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + i * 0.14);
+        osc.stop(ctx.currentTime + i * 0.14 + 0.45);
+      });
+    } catch (e) {}
+  }
+
+  function showGtaBanner(title, desc, isPassed) {
+    const banner = document.getElementById('gta-banner');
+    const mainEl = document.getElementById('banner-main');
+    const descEl = document.getElementById('banner-desc');
+    mainEl.innerText = title;
+    mainEl.className = 'banner-title ' + (isPassed ? 'banner-passed' : 'banner-wasted');
+    descEl.innerText = desc;
+    banner.style.display = 'flex';
+    playGtaSound(isPassed);
+    setTimeout(() => { banner.style.display = 'none'; }, 3500);
+  }
+
   setInterval(() => {
     const now = new Date();
     document.getElementById('date-display').innerText = now.toLocaleDateString('zh-CN');
-    document.getElementById('clock').innerText = now.toTimeString().split(' ')[0];
+    document.getElementById('clock').innerText = now.toTimeString().split(' ')[0].substring(0, 5);
+    // 根据时间动态改变通缉星星数（9点后星星变多）
+    const h = now.getHours();
+    const starsEl = document.getElementById('wanted-stars');
+    if (h >= 12) starsEl.innerText = '★★★★★';
+    else if (h >= 9) starsEl.innerText = '★★★☆☆';
+    else starsEl.innerText = '★☆☆☆☆';
   }, 1000);
 
   function loadFaceApiScript() {
@@ -80,7 +217,7 @@
       const s = document.createElement('script');
       s.src = 'https://' + 'cdn.jsdelivr.net' + '/npm/@vladmandic/face-api@1.7.15/dist/face-api.js';
       s.onload = resolve;
-      s.onerror = () => reject(new Error('无法下载人脸识别引擎'));
+      s.onerror = () => reject(new Error('无法连接人脸识别卫星'));
       document.head.appendChild(s);
     });
   }
@@ -89,14 +226,14 @@
     await loadRecords();
     try {
       await loadFaceApiScript();
-      document.getElementById('status-text').innerText = '⏳ 正在加载面部特征模型...';
+      document.getElementById('status-text').innerText = '⏳ 正在下载面部特征档案...';
       const MODEL_URL = 'https://' + 'cdn.jsdelivr.net' + '/npm/@vladmandic/face-api@1.7.15/model';
       await Promise.all([
         faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
         faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
         faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
       ]);
-      document.getElementById('status-text').innerText = '🔍 正在建立基准人脸档案...';
+      document.getElementById('status-text').innerText = '🔍 正在比对帮派成员数据库...';
       const labels = [{ name: PERSON_1_NAME, file: 'person1.jpg' }, { name: PERSON_2_NAME, file: 'person2.jpg' }];
       const labeledDescriptors = await Promise.all(labels.map(async l => {
         const img = await faceapi.fetchImage(l.file);
@@ -107,7 +244,7 @@
       faceMatcher = new faceapi.FaceMatcher(labeledDescriptors, 0.55);
       startVideo();
     } catch (err) {
-      document.getElementById('status-text').innerHTML = `<span style="color:#ff3b5c;">⚠️ 初始化失败：${err.message}</span>`;
+      document.getElementById('status-text').innerHTML = `<span style="color:#ff3b30;">⚠️ 初始化失败：${err.message}</span>`;
     }
   });
 
@@ -117,7 +254,7 @@
       const box = document.getElementById('scanner-box');
       video.srcObject = stream;
       video.addEventListener('play', () => {
-        document.getElementById('status-text').innerText = '📷 刷脸即自动打卡，请正对镜头';
+        document.getElementById('status-text').innerText = '📷 雷达已就绪，请正对镜头自动打卡';
         setInterval(async () => {
           if (isProcessing) return;
           const det = await faceapi.detectSingleFace(video).withFaceLandmarks().withFaceDescriptor();
@@ -126,14 +263,14 @@
             if (match.label !== 'unknown') {
               await handleAutoCheckin(match.label);
             } else {
-              box.className = 'scanner-wrapper';
-              document.getElementById('status-text').innerText = '❌ 未匹配到人员，请正对光线';
+              box.className = 'radar-wrapper';
+              document.getElementById('status-text').innerText = '❌ 陌生面孔，拒绝进入地盘';
             }
           }
         }, 1000);
       });
     }).catch(err => {
-      document.getElementById('status-text').innerHTML = `<span style="color:#ff3b5c;">⚠️ 摄像头启动失败：${err.message}</span>`;
+      document.getElementById('status-text').innerHTML = `<span style="color:#ff3b30;">⚠️ 摄像头启动失败：${err.message}</span>`;
     });
   }
 
@@ -150,43 +287,40 @@
     const t9amEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0, 59);
     const t12pm = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0);
 
-    // 1. 过了 12:00 PM
+    // 1. 过了 12:00 PM -> WASTED
     if (now > t12pm) {
-      box.className = 'scanner-wrapper warn';
-      statusEl.innerHTML = `<b style="color:#ff3b5c;font-size:18px;">😴 ${personName}，睡到那么迟不用做啊！</b>`;
-      setTimeout(() => { isProcessing = false; }, 3500);
+      box.className = 'radar-wrapper warn';
+      statusEl.innerHTML = `<b style="color:#ff3b30;font-size:18px;">💀 ${personName}，睡到那么迟不用做啊！</b>`;
+      showGtaBanner('WASTED', `${personName}：睡到那么迟不用做啊！`, false);
+      setTimeout(() => { isProcessing = false; }, 4000);
       return;
     }
 
     // 2. 早于 7:00 AM
     if (now < t7am) {
-      box.className = 'scanner-wrapper warn';
-      statusEl.innerHTML = `<span style="color:#00f0ff;">🌙 ${personName}，7:00 AM 才开放签到和打卡哦</span>`;
+      box.className = 'radar-wrapper warn';
+      statusEl.innerHTML = `<span style="color:#ffd700;">🌙 ${personName}，7:00 AM 才开放地盘打卡</span>`;
       setTimeout(() => { isProcessing = false; }, 3500);
       return;
     }
 
-    // 检查今天是否已经打过对应的卡
     const existing = todayRecords.find(r => r.date === dateStr && r.name === personName);
-
     let type = '';
     let statusStr = '';
 
     if (now < t9am) {
-      // 7:00 AM - 8:59 AM 自动签到
       if (existing && existing.signin && existing.signin !== '未签到') {
-        box.className = 'scanner-wrapper matched';
-        statusEl.innerHTML = `✅ <b>${personName}</b> 今日已签到 (${existing.signin})<br><span style="font-size:12px;color:#8b9bb4;">9:00 AM 刷脸自动打上班卡</span>`;
+        box.className = 'radar-wrapper matched';
+        statusEl.innerHTML = `✅ <b>${personName}</b> 今日已签到 (${existing.signin})<br><span style="font-size:12px;color:#ffd700;">9:00 AM 刷脸自动打上班卡</span>`;
         setTimeout(() => { isProcessing = false; }, 3500);
         return;
       }
       type = 'signin';
       statusStr = '已签到';
     } else {
-      // 9:00 AM - 12:00 PM 自动上班打卡
       if (existing && existing.work) {
-        box.className = 'scanner-wrapper matched';
-        statusEl.innerHTML = `✅ <b>${personName}</b> 今日已完成上班打卡 (${existing.work})<br><span style="font-size:12px;color:#00ff88;">状态：${existing.status}</span>`;
+        box.className = 'radar-wrapper matched';
+        statusEl.innerHTML = `✅ <b>${personName}</b> 今日已完成上班任务 (${existing.work})<br><span style="font-size:12px;color:#4cd964;">状态：${existing.status}</span>`;
         setTimeout(() => { isProcessing = false; }, 3500);
         return;
       }
@@ -199,9 +333,8 @@
       }
     }
 
-    // 自动写入 Google 表格
-    box.className = 'scanner-wrapper matched';
-    statusEl.innerHTML = `⏳ 识别到 <b>${personName}</b>，正在自动记录...`;
+    box.className = 'radar-wrapper matched';
+    statusEl.innerHTML = `⏳ 锁定目标 <b>${personName}</b>，正在上传战绩...`;
 
     try {
       await fetch(GOOGLE_SCRIPT_URL, {
@@ -209,10 +342,12 @@
         body: JSON.stringify({ date: dateStr, name: personName, time: timeStr, type: type, status: statusStr })
       });
       await loadRecords();
-      const actionLabel = type === 'signin' ? '早间签到' : '正式上班';
-      statusEl.innerHTML = `🎉 <b style="color:#00ff88;font-size:17px;">${personName} ${actionLabel}成功！</b><br>时间：${timeStr} ｜ 状态：<b>${statusStr}</b>`;
+      const isLate = statusStr.includes('迟到');
+      const bannerTitle = isLate ? 'BUSTED / 迟到!' : 'MISSION PASSED!';
+      showGtaBanner(bannerTitle, `${personName} [${timeStr}] - ${statusStr}`, !isLate);
+      statusEl.innerHTML = `🔥 <b style="color:#4cd964;font-size:17px;">${personName} 打卡完成！</b><br>时间：${timeStr} ｜ 状态：<b>${statusStr}</b>`;
     } catch (e) {
-      statusEl.innerHTML = `⚠️ 网络波动，请稍后刷新查看记录`;
+      statusEl.innerHTML = `⚠️ 信号受干扰，请稍后刷新查看`;
     }
     setTimeout(() => { isProcessing = false; }, 4500);
   }
