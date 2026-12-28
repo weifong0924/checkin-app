@@ -3,37 +3,53 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>人脸识别考勤打卡</title>
+  <title>AI 智能人脸考勤终端</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f4f6f9; margin: 0; padding: 16px; text-align: center; color: #333; }
-    .card { background: #fff; border-radius: 16px; padding: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); max-width: 420px; margin: 0 auto 16px; }
-    h2 { margin: 0 0 8px; font-size: 20px; }
-    #clock { font-size: 32px; font-weight: bold; color: #1a73e8; margin: 8px 0; }
-    .video-box { position: relative; width: 240px; height: 240px; margin: 12px auto; border-radius: 50%; overflow: hidden; border: 4px solid #1a73e8; background: #000; }
+    :root { --bg: #090d16; --card: rgba(20,28,45,0.8); --cyan: #00f0ff; --green: #00ff88; --red: #ff3b5c; }
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: radial-gradient(circle at top, #131d36 0%, var(--bg) 80%); margin: 0; padding: 16px; text-align: center; color: #f0f4f8; min-height: 100vh; }
+    .card { background: var(--card); backdrop-filter: blur(12px); border: 1px solid rgba(0,240,255,0.25); border-radius: 20px; padding: 20px 16px; box-shadow: 0 8px 32px rgba(0,0,0,0.5); max-width: 420px; margin: 0 auto 16px; }
+    .tag { display: inline-block; font-size: 11px; letter-spacing: 2px; color: var(--cyan); border: 1px solid rgba(0,240,255,0.4); padding: 3px 10px; border-radius: 20px; background: rgba(0,240,255,0.08); }
+    h2 { margin: 6px 0 2px; font-size: 20px; letter-spacing: 1px; }
+    #date-display { font-size: 13px; color: #8b9bb4; }
+    #clock { font-family: monospace; font-size: 36px; font-weight: bold; color: var(--cyan); text-shadow: 0 0 12px rgba(0,240,255,0.6); margin: 6px 0 14px; }
+    .scanner-wrapper { position: relative; width: 230px; height: 230px; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center; }
+    .scanner-ring { position: absolute; inset: -6px; border-radius: 50%; border: 2px dashed rgba(0,240,255,0.6); animation: spin 12s linear infinite; transition: 0.3s; }
+    .scanner-wrapper.matched .scanner-ring { border: 3px solid var(--green); box-shadow: 0 0 25px rgba(0,255,136,0.7); animation: none; }
+    .video-box { position: relative; width: 220px; height: 220px; border-radius: 50%; overflow: hidden; background: #000; box-shadow: inset 0 0 20px rgba(0,240,255,0.4); }
     video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
-    #status-text { font-size: 14px; font-weight: 500; margin: 12px 0; min-height: 22px; color: #555; line-height: 1.5; }
-    .btn-group { display: flex; gap: 10px; justify-content: center; margin-top: 12px; }
-    button { flex: 1; padding: 14px 10px; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; color: #fff; cursor: pointer; transition: 0.2s; }
-    button:disabled { background: #ccc !important; cursor: not-allowed; }
-    #btn-signin { background: #00a870; }
-    #btn-work { background: #1a73e8; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
-    th, td { padding: 8px 4px; border-bottom: 1px solid #eee; text-align: center; }
-    th { color: #666; font-weight: 600; }
-    .late { color: #e53935; font-weight: bold; }
-    .normal { color: #00a870; font-weight: bold; }
+    .scan-line { position: absolute; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, transparent, var(--cyan), transparent); box-shadow: 0 0 12px var(--cyan); animation: scan 2.5s ease-in-out infinite; pointer-events: none; }
+    .scanner-wrapper.matched .scan-line { display: none; }
+    @keyframes spin { 100% { transform: rotate(360deg); } }
+    @keyframes scan { 0%, 100% { top: 10%; opacity: 0.2; } 50% { top: 88%; opacity: 1; } }
+    #status-text { font-size: 14px; font-weight: 500; margin: 10px 0 14px; min-height: 24px; color: #8b9bb4; }
+    .btn-group { display: flex; gap: 12px; }
+    button { flex: 1; padding: 14px 10px; border: none; border-radius: 12px; font-size: 15px; font-weight: bold; color: #050a14; cursor: pointer; transition: 0.2s; }
+    button:disabled { background: rgba(255,255,255,0.08) !important; color: rgba(255,255,255,0.25) !important; box-shadow: none !important; cursor: not-allowed; }
+    #btn-signin { background: linear-gradient(135deg, #00f5a0, #00d9f5); box-shadow: 0 4px 15px rgba(0,245,160,0.35); }
+    #btn-work { background: linear-gradient(135deg, #00c6ff, #0072ff); color: #fff; box-shadow: 0 4px 15px rgba(0,114,255,0.4); }
+    .table-title { margin: 0 0 10px; font-size: 15px; color: var(--cyan); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 10px 4px; border-bottom: 1px solid rgba(255,255,255,0.07); text-align: center; }
+    th { color: #8b9bb4; font-size: 12px; }
+    .late { color: var(--red); font-weight: bold; }
+    .normal { color: var(--green); font-weight: bold; }
   </style>
 </head>
 <body>
-
 <div class="card">
-  <h2>双人智能考勤系统</h2>
+  <div class="tag">BIOMETRIC ACCESS</div>
+  <h2>智能人脸考勤终端</h2>
+  <div id="date-display">2026/12/29</div>
   <div id="clock">00:00:00</div>
-  <div class="video-box">
-    <video id="video" autoplay muted playsinline></video>
+  <div class="scanner-wrapper" id="scanner-box">
+    <div class="scanner-ring"></div>
+    <div class="video-box">
+      <video id="video" autoplay muted playsinline></video>
+      <div class="scan-line"></div>
+    </div>
   </div>
-  <div id="status-text">⏳ 正在加载人脸识别核心库，请稍候...</div>
-  
+  <div id="status-text">⏳ 正在初始化视觉神经引擎...</div>
   <div class="btn-group">
     <button id="btn-signin" disabled onclick="submitCheckin('signin')">早间签到 (8AM)</button>
     <button id="btn-work" disabled onclick="submitCheckin('work')">正式上班 (9AM)</button>
@@ -41,186 +57,133 @@
 </div>
 
 <div class="card">
-  <h3 style="margin:0 0 8px; font-size:16px;">近期打卡记录</h3>
+  <div class="table-title">⚡ 实时考勤日志</div>
   <table>
-    <thead>
-      <tr><th>日期</th><th>姓名</th><th>早间签到</th><th>正式上班</th><th>状态</th></tr>
-    </thead>
-    <tbody id="record-list">
-      <tr><td colspan="5">等待配置后台或加载中...</td></tr>
-    </tbody>
+    <thead><tr><th>日期</th><th>人员</th><th>早间签到</th><th>正式上班</th><th>状态</th></tr></thead>
+    <tbody id="record-list"><tr><td colspan="5" style="color:#8b9bb4;">正在同步云端数据...</td></tr></tbody>
   </table>
 </div>
-
 <script>
-  // ====== 【请确认这里的配置信息】 ======
-  const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby_FH7hKLdkaly_AoL1rp4waunaFOOXdr7LzKNXXi_Kb1qTWwRcw3qc1Im6UZ7ddpXc/exec';
+  const scriptDomain = 'https://google.com';
+  const scriptPath = '/macros/s/AKfycby_FH7hKLdkaly_AoL1rp4waunaFOOXdr7LzKNXXi_Kb1qTWwRcw3qc1Im6UZ7ddpXc/exec';
+  const GOOGLE_SCRIPT_URL = 'https://' + scriptDomain + scriptPath;
+
   const PERSON_1_NAME = 'Weifong'; // 对应 person1.jpg
-  const PERSON_2_NAME = 'Jimmy'; // 对应 person2.jpg
-  // =====================================
+  const PERSON_2_NAME = '合伙人B'; // 对应 person2.jpg
 
   let faceMatcher = null;
   let currentPerson = null;
 
   setInterval(() => {
     const now = new Date();
+    document.getElementById('date-display').innerText = now.toLocaleDateString('zh-CN');
     document.getElementById('clock').innerText = now.toTimeString().split(' ')[0];
   }, 1000);
 
-  // 动态加载完整的 face-api.js 库（防止网址被截断）
   function loadFaceApiScript() {
     return new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      const cdnHost = 'cdn.jsdelivr.net';
-      const pkgPath = '/npm/@vladmandic/face-api@1.7.15/dist/face-api.js';
-      script.src = 'https://' + cdnHost + pkgPath;
-      script.onload = resolve;
-      script.onerror = () => reject(new Error('无法下载人脸识别引擎，请检查网络连接'));
-      document.head.appendChild(script);
+      const s = document.createElement('script');
+      s.src = 'https://' + 'cdn.jsdelivr.net' + '/npm/@vladmandic/face-api@1.7.15/dist/face-api.js';
+      s.onload = resolve;
+      s.onerror = () => reject(new Error('无法下载人脸识别引擎'));
+      document.head.appendChild(s);
     });
   }
 
   window.addEventListener('load', async () => {
+    loadRecords();
     try {
       await loadFaceApiScript();
-      document.getElementById('status-text').innerText = '⏳ 正在加载人脸识别模型，请稍候...';
-
-      const cdnHost = 'cdn.jsdelivr.net';
-      const modelPath = '/npm/@vladmandic/face-api@1.7.15/model';
-      const MODEL_URL = 'https://' + cdnHost + modelPath;
-
+      document.getElementById('status-text').innerText = '⏳ 正在加载面部特征模型...';
+      const MODEL_URL = 'https://' + 'cdn.jsdelivr.net' + '/npm/@vladmandic/face-api@1.7.15/model';
       await Promise.all([
         faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
         faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
         faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
       ]);
-      
-      document.getElementById('status-text').innerText = '🔍 正在学习基准人脸特征...';
-      const labeledDescriptors = await loadLabeledImages();
+      document.getElementById('status-text').innerText = '🔍 正在建立基准人脸档案...';
+      const labels = [{ name: PERSON_1_NAME, file: 'person1.jpg' }, { name: PERSON_2_NAME, file: 'person2.jpg' }];
+      const labeledDescriptors = await Promise.all(labels.map(async l => {
+        const img = await faceapi.fetchImage(l.file);
+        const det = await faceapi.detectSingleFace(img).withFaceLandmarks().withFaceDescriptor();
+        if (!det) throw new Error(`照片 ${l.file} 未检测到清晰人脸`);
+        return new faceapi.LabeledFaceDescriptors(l.name, [det.descriptor]);
+      }));
       faceMatcher = new faceapi.FaceMatcher(labeledDescriptors, 0.55);
-      
       startVideo();
-      loadRecords();
     } catch (err) {
-      console.error(err);
-      document.getElementById('status-text').innerHTML = `<span style="color:#e53935;">⚠️ 初始化失败：${err.message}</span>`;
+      document.getElementById('status-text').innerHTML = `<span style="color:#ff3b5c;">⚠️ 初始化失败：${err.message}</span>`;
     }
   });
 
-  async function loadLabeledImages() {
-    const labels = [
-      { name: PERSON_1_NAME, file: 'person1.jpg' },
-      { name: PERSON_2_NAME, file: 'person2.jpg' }
-    ];
-    return Promise.all(
-      labels.map(async label => {
-        let img;
-        try {
-          img = await faceapi.fetchImage(label.file);
-        } catch (e) {
-          throw new Error(`找不到照片 ${label.file}（请检查仓库里文件名是否为全小写）`);
-        }
-        const detections = await faceapi.detectSingleFace(img).withFaceLandmarks().withFaceDescriptor();
-        if (!detections) {
-          throw new Error(`照片 ${label.file} 无法识别出人脸，请换一张光线明亮的正面大头照`);
-        }
-        return new faceapi.LabeledFaceDescriptors(label.name, [detections.descriptor]);
-      })
-    );
-  }
-
   function startVideo() {
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } })
-      .then(stream => {
-        const video = document.getElementById('video');
-        video.srcObject = stream;
-        video.addEventListener('play', () => {
-          document.getElementById('status-text').innerText = '📷 请正对摄像头进行人脸识别';
-          setInterval(async () => {
-            const detection = await faceapi.detectSingleFace(video).withFaceLandmarks().withFaceDescriptor();
-            if (detection) {
-              const bestMatch = faceMatcher.findBestMatch(detection.descriptor);
-              if (bestMatch.label !== 'unknown') {
-                currentPerson = bestMatch.label;
-                document.getElementById('status-text').innerHTML = `✅ 已识别：<b style="color:#1a73e8;font-size:18px;">${currentPerson}</b>`;
-                document.getElementById('btn-signin').disabled = false;
-                document.getElementById('btn-work').disabled = false;
-              } else {
-                currentPerson = null;
-                document.getElementById('status-text').innerText = '❌ 未匹配到人员，请正对光线';
-                document.getElementById('btn-signin').disabled = true;
-                document.getElementById('btn-work').disabled = true;
-              }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } }).then(stream => {
+      const video = document.getElementById('video');
+      const box = document.getElementById('scanner-box');
+      video.srcObject = stream;
+      video.addEventListener('play', () => {
+        document.getElementById('status-text').innerText = '📷 请将面部对准扫描光圈';
+        setInterval(async () => {
+          const det = await faceapi.detectSingleFace(video).withFaceLandmarks().withFaceDescriptor();
+          if (det) {
+            const match = faceMatcher.findBestMatch(det.descriptor);
+            if (match.label !== 'unknown') {
+              currentPerson = match.label;
+              box.classList.add('matched');
+              document.getElementById('status-text').innerHTML = `✅ 身份验证通过：<b style="color:#00ff88;font-size:18px;">${currentPerson}</b>`;
+              document.getElementById('btn-signin').disabled = false;
+              document.getElementById('btn-work').disabled = false;
+            } else {
+              currentPerson = null;
+              box.classList.remove('matched');
+              document.getElementById('status-text').innerText = '❌ 特征未匹配，请调整光线与角度';
+              document.getElementById('btn-signin').disabled = true;
+              document.getElementById('btn-work').disabled = true;
             }
-          }, 800);
-        });
-      })
-      .catch(err => {
-        document.getElementById('status-text').innerHTML = `<span style="color:#e53935;">⚠️ 摄像头启动失败：${err.message}（请用 Safari 或 Chrome 打开）</span>`;
+          }
+        }, 800);
       });
+    }).catch(err => {
+      document.getElementById('status-text').innerHTML = `<span style="color:#ff3b5c;">⚠️ 摄像头启动失败：${err.message}</span>`;
+    });
   }
 
   async function submitCheckin(type) {
     if (!currentPerson) return;
-    
-    const btnSignin = document.getElementById('btn-signin');
-    const btnWork = document.getElementById('btn-work');
-    btnSignin.disabled = true;
-    btnWork.disabled = true;
-    document.getElementById('status-text').innerText = '⏳ 正在上传打卡时间...';
-
+    document.getElementById('btn-signin').disabled = true;
+    document.getElementById('btn-work').disabled = true;
+    document.getElementById('status-text').innerText = '⏳ 正在写入考勤记录...';
     const now = new Date();
     const dateStr = now.toLocaleDateString('zh-CN');
     const timeStr = now.toTimeString().split(' ')[0].substring(0, 5);
-    
     let statusStr = '已签到';
     if (type === 'work') {
       const nineAM = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0, 0);
-      if (now <= nineAM) {
-        statusStr = '正常上班';
-      } else {
-        const diffMins = Math.ceil((now - nineAM) / 60000);
-        statusStr = `迟到 ${diffMins} 分钟`;
-      }
+      statusStr = now <= nineAM ? '正常上班' : `迟到 ${Math.ceil((now - nineAM) / 60000)} 分钟`;
     }
-
     try {
-      await fetch(GOOGLE_SCRIPT_URL, {
-        method: 'POST',
-        body: JSON.stringify({
-          date: dateStr,
-          name: currentPerson,
-          time: timeStr,
-          type: type,
-          status: statusStr
-        })
-      });
+      await fetch(GOOGLE_SCRIPT_URL, { method: 'POST', body: JSON.stringify({ date: dateStr, name: currentPerson, time: timeStr, type: type, status: statusStr }) });
       alert(`🎉 ${currentPerson} 打卡成功！\n时间：${timeStr}\n状态：${statusStr}`);
       loadRecords();
     } catch (e) {
-      alert('打卡请求已发送，请刷新查看最新记录');
+      alert('打卡请求已发送，请刷新查看记录');
       loadRecords();
     }
   }
 
   async function loadRecords() {
-    if (!GOOGLE_SCRIPT_URL.startsWith('http')) return;
     try {
       const res = await fetch(GOOGLE_SCRIPT_URL);
       const data = await res.json();
       const tbody = document.getElementById('record-list');
-      tbody.innerHTML = data.slice(0, 10).map(r => `
-        <tr>
-          <td>${r.date}</td>
-          <td><b>${r.name}</b></td>
-          <td>${r.signin || '-'}</td>
-          <td>${r.work || '-'}</td>
-          <td class="${r.status.includes('迟到') ? 'late' : 'normal'}">${r.status}</td>
-        </tr>
-      `).join('');
-    } catch (e) {
-      console.log('读取记录等待配置URL');
-    }
+      tbody.innerHTML = '';
+      data.slice(0, 10).forEach(r => {
+        const tr = document.createElement('tr');
+        const cls = (r.status || '').includes('迟到') ? 'late' : 'normal';
+        tr.innerHTML = '<td>' + r.date + '</td><td><b>' + r.name + '</b></td><td>' + (r.signin || '-') + '</td><td>' + (r.work || '-') + '</td><td class="' + cls + '">' + (r.status || '-') + '</td>';
+        tbody.appendChild(tr);
+      });
+    } catch (e) { console.log('读取记录中'); }
   }
 </script>
 </body>
