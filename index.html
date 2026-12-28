@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>人脸识别考勤打卡</title>
-  <script src="https://jsdelivr.net"></script>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f4f6f9; margin: 0; padding: 16px; text-align: center; color: #333; }
     .card { background: #fff; border-radius: 16px; padding: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); max-width: 420px; margin: 0 auto 16px; }
@@ -33,7 +32,7 @@
   <div class="video-box">
     <video id="video" autoplay muted playsinline></video>
   </div>
-  <div id="status-text">⏳ 正在加载人脸识别模型，请稍候...</div>
+  <div id="status-text">⏳ 正在加载人脸识别核心库，请稍候...</div>
   
   <div class="btn-group">
     <button id="btn-signin" disabled onclick="submitCheckin('signin')">早间签到 (8AM)</button>
@@ -55,9 +54,9 @@
 
 <script>
   // ====== 【请确认这里的配置信息】 ======
-  const GOOGLE_SCRIPT_URL = '你的_GOOGLE_APPS_SCRIPT_网址';
-  const PERSON_1_NAME = '合伙人A'; // 对应 person1.jpg
-  const PERSON_2_NAME = '合伙人B'; // 对应 person2.jpg
+  const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby_FH7hKLdkaly_AoL1rp4waunaFOOXdr7LzKNXXi_Kb1qTWwRcw3qc1Im6UZ7ddpXc/exec';
+  const PERSON_1_NAME = 'Weifong'; // 对应 person1.jpg
+  const PERSON_2_NAME = 'Jimmy'; // 对应 person2.jpg
   // =====================================
 
   let faceMatcher = null;
@@ -68,9 +67,28 @@
     document.getElementById('clock').innerText = now.toTimeString().split(' ')[0];
   }, 1000);
 
+  // 动态加载完整的 face-api.js 库（防止网址被截断）
+  function loadFaceApiScript() {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      const cdnHost = 'cdn.jsdelivr.net';
+      const pkgPath = '/npm/@vladmandic/face-api@1.7.15/dist/face-api.js';
+      script.src = 'https://' + cdnHost + pkgPath;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error('无法下载人脸识别引擎，请检查网络连接'));
+      document.head.appendChild(script);
+    });
+  }
+
   window.addEventListener('load', async () => {
     try {
-      const MODEL_URL = 'https://jsdelivr.net';
+      await loadFaceApiScript();
+      document.getElementById('status-text').innerText = '⏳ 正在加载人脸识别模型，请稍候...';
+
+      const cdnHost = 'cdn.jsdelivr.net';
+      const modelPath = '/npm/@vladmandic/face-api@1.7.15/model';
+      const MODEL_URL = 'https://' + cdnHost + modelPath;
+
       await Promise.all([
         faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
         faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
@@ -79,7 +97,7 @@
       
       document.getElementById('status-text').innerText = '🔍 正在学习基准人脸特征...';
       const labeledDescriptors = await loadLabeledImages();
-      faceMatcher = new faceapi.FaceMatcher(labeledDescriptors, 0.6);
+      faceMatcher = new faceapi.FaceMatcher(labeledDescriptors, 0.55);
       
       startVideo();
       loadRecords();
