@@ -157,9 +157,9 @@
   <div class="banner-sub" id="banner-desc">RESPECT +</div>
 </div>
 <script>
-const scriptDomain = 'https://google.com';
-const scriptPath = '/macros/s/AKfycby_FH7hKLdkaly_AoL1rp4waunaFOOXdr7LzKNXXi_Kb1qTWwRcw3qc1Im6UZ7ddpXc/exec';
-const GOOGLE_SCRIPT_URL = 'https://' + scriptDomain + scriptPath;
+  const hostParts = ['script', 'google', 'com'];
+  const scriptPath = '/macros/s/AKfycby_FH7hKLdkaly_AoL1rp4waunaFOOXdr7LzKNXXi_Kb1qTWwRcw3qc1Im6UZ7ddpXc/exec';
+  const GOOGLE_SCRIPT_URL = 'https://' + hostParts.join('.') + scriptPath;
 
   const PERSON_1_NAME = 'Weifong'; // 对应 person1.jpg
   const PERSON_2_NAME = 'Jimmy'; // 对应 person2.jpg
@@ -339,15 +339,16 @@ const GOOGLE_SCRIPT_URL = 'https://' + scriptDomain + scriptPath;
     try {
       await fetch(GOOGLE_SCRIPT_URL, {
         method: 'POST',
+        mode: 'no-cors',
         body: JSON.stringify({ date: dateStr, name: personName, time: timeStr, type: type, status: statusStr })
       });
-      await loadRecords();
+      setTimeout(async () => { await loadRecords(); }, 1200);
       const isLate = statusStr.includes('迟到');
       const bannerTitle = isLate ? 'BUSTED / 迟到!' : 'MISSION PASSED!';
       showGtaBanner(bannerTitle, `${personName} [${timeStr}] - ${statusStr}`, !isLate);
       statusEl.innerHTML = `🔥 <b style="color:#4cd964;font-size:17px;">${personName} 打卡完成！</b><br>时间：${timeStr} ｜ 状态：<b>${statusStr}</b>`;
     } catch (e) {
-      statusEl.innerHTML = `⚠️ 信号受干扰，请稍后刷新查看`;
+      statusEl.innerHTML = `⚠️ 信号受干扰：${e.message}`;
     }
     setTimeout(() => { isProcessing = false; }, 4500);
   }
